@@ -150,23 +150,23 @@
             class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-sky-200" />
         </div>
 
-        <div>
-          <label class="block text-xs text-slate-500 mb-1">Date</label>
-          <input id="task-date" type="date" required
-            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-sky-200" />
-        </div>
-
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="block text-xs text-slate-500 mb-1">Start Time (Optional)</label>
-            <input id="task-time" type="time"
+            <label class="block text-xs text-slate-500 mb-1">Start Date</label>
+            <input id="task-date" type="date" required
               class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-sky-200" />
           </div>
           <div>
-            <label class="block text-xs text-slate-500 mb-1">End Time (Optional)</label>
-            <input id="task-end-time" type="time"
+            <label class="block text-xs text-slate-500 mb-1">End Date (Optional)</label>
+            <input id="task-end-date" type="date"
               class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-sky-200" />
           </div>
+        </div>
+
+        <div>
+          <label class="block text-xs text-slate-500 mb-1">Time (Optional)</label>
+          <input id="task-time" type="time"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-sky-200" />
         </div>
 
         <div>
@@ -199,12 +199,12 @@
     const DAYS = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
 
     const DEFAULT_TASKS = [
-      { id: 't1', title: 'Weekly team sync', date: '2026-12-23', time: '09:00', endTime: '10:30', category: 'company', done: false },
-      { id: 't2', title: 'Review schedule with Erdem', date: '2026-12-23', time: '11:00', endTime: '12:00', category: 'erdem', done: false },
-      { id: 't3', title: 'Grocery & home supplies', date: '2026-12-23', time: '14:00', endTime: '15:30', category: 'home', done: false },
-      { id: 't4', title: 'Dinner plans', date: '2026-12-23', time: '18:00', endTime: '20:00', category: 'Jennie', done: false },
-      { id: 't5', title: 'Monthly accounting wrap-up', date: '2026-12-25', time: '10:00', endTime: '11:30', category: 'company', done: false },
-      { id: 't6', title: 'Cat care & tidy up', date: '2026-12-26', time: '16:00', endTime: '17:00', category: 'home', done: false }
+      { id: 't1', title: 'Weekly team sync', date: '2026-12-23', endDate: '', time: '09:00', category: 'company', done: false },
+      { id: 't2', title: 'Review schedule with Erdem', date: '2026-12-23', endDate: '', time: '11:00', category: 'erdem', done: false },
+      { id: 't3', title: 'Grocery & home supplies', date: '2026-12-23', endDate: '', time: '14:00', category: 'home', done: false },
+      { id: 't4', title: 'Dinner plans', date: '2026-12-23', endDate: '', time: '18:00', category: 'Jennie', done: false },
+      { id: 't5', title: 'Monthly accounting wrap-up', date: '2026-12-25', endDate: '2026-12-26', time: '10:00', category: 'company', done: false },
+      { id: 't6', title: 'Cat care & tidy up', date: '2026-12-26', endDate: '', time: '16:00', category: 'home', done: false }
     ];
 
     const DEFAULT_GOALS = {
@@ -244,11 +244,16 @@
       return `${y}-${m}-${day}`;
     }
 
-    function formatTimeRange(task) {
-      if (task.time && task.endTime) return `${task.time}–${task.endTime}`;
-      if (task.time) return `${task.time}`;
-      if (task.endTime) return `Until ${task.endTime}`;
-      return '';
+    function isTaskOnDate(task, iso) {
+      const start = task.date;
+      const end = (task.endDate && task.endDate >= start) ? task.endDate : start;
+      return iso >= start && iso <= end;
+    }
+
+    function formatDateShort(iso) {
+      if (!iso) return '';
+      const [y, m, d] = iso.split('-').map(Number);
+      return `${MONTHS[m - 1].slice(0, 3)} ${d}`;
     }
 
     function sortTasks(list) {
@@ -299,7 +304,7 @@
       for (let day = 1; day <= daysInMonth; day++) {
         const d = new Date(y, m, day);
         const iso = toISO(d);
-        const dayTasks = sortTasks(tasks.filter(t => t.date === iso));
+        const dayTasks = sortTasks(tasks.filter(t => isTaskOnDate(t, iso)));
         const isSelected = iso === selectedISO;
 
         const pills = dayTasks.slice(0, 3).map(t => {
@@ -339,16 +344,17 @@
         const d = new Date(start);
         d.setDate(start.getDate() + i);
         const iso = toISO(d);
-        const dayTasks = sortTasks(tasks.filter(t => t.date === iso));
+        const dayTasks = sortTasks(tasks.filter(t => isTaskOnDate(t, iso)));
 
         const itemsHtml = dayTasks.length
           ? dayTasks.map(t => {
               const cat = CATEGORIES[t.category] || CATEGORIES.company;
-              const tr = formatTimeRange(t);
+              const dateRange = (t.endDate && t.endDate > t.date) ? ` (${formatDateShort(t.date)}–${formatDateShort(t.endDate)})` : '';
               return `
                 <button onclick="openEditModal('${t.id}')" class="w-full text-left p-2 rounded-xl ${cat.bg} ${cat.text} text-xs transition hover:opacity-90 ${t.done ? 'line-through opacity-60' : ''}">
-                  ${tr ? `<div class="text-[10px] font-medium opacity-80">${tr}</div>` : ''}
+                  ${t.time ? `<div class="text-[10px] font-medium opacity-80">${t.time}</div>` : ''}
                   <div class="font-medium leading-snug">${escapeHtml(t.title)}</div>
+                  ${dateRange ? `<div class="text-[9px] opacity-75 mt-0.5">${dateRange}</div>` : ''}
                 </button>`;
             }).join('')
           : `<div class="text-[11px] text-slate-300 text-center py-3">-</div>`;
@@ -370,7 +376,7 @@
       const iso = toISO(selectedDate);
       document.getElementById('day-label').textContent = `${DAYS[selectedDate.getDay()]}, ${MONTHS[selectedDate.getMonth()]} ${selectedDate.getDate()}, ${selectedDate.getFullYear()}`;
 
-      const list = sortTasks(tasks.filter(t => t.date === iso));
+      const list = sortTasks(tasks.filter(t => isTaskOnDate(t, iso)));
       const doneCount = list.filter(t => t.done).length;
       const pct = list.length ? Math.round((doneCount / list.length) * 100) : 0;
 
@@ -386,7 +392,7 @@
 
       container.innerHTML = list.map(t => {
         const cat = CATEGORIES[t.category] || CATEGORIES.company;
-        const tr = formatTimeRange(t);
+        const dateRange = (t.endDate && t.endDate > t.date) ? `📅 ${formatDateShort(t.date)} – ${formatDateShort(t.endDate)}` : '';
         return `
           <div class="flex items-center gap-3 p-3 rounded-2xl border border-slate-100 bg-white hover:bg-slate-50 transition">
             <input type="checkbox" ${t.done ? 'checked' : ''} onchange="toggleTask('${t.id}')"
@@ -395,7 +401,8 @@
               <div class="text-sm font-medium text-slate-700 ${t.done ? 'line-through opacity-50' : ''}">${escapeHtml(t.title)}</div>
               <div class="flex items-center gap-2 mt-1 flex-wrap">
                 <span class="text-[11px] px-2 py-0.5 rounded-full ${cat.bg} ${cat.text}">${cat.label}</span>
-                ${tr ? `<span class="text-[11px] text-slate-500">🕒 ${tr}</span>` : ''}
+                ${t.time ? `<span class="text-[11px] text-slate-500">🕒 ${t.time}</span>` : ''}
+                ${dateRange ? `<span class="text-[11px] text-slate-500">${dateRange}</span>` : ''}
               </div>
             </div>
             <button onclick="openEditModal('${t.id}')" class="text-xs text-slate-400 hover:text-slate-600 px-2 py-1">Edit</button>
@@ -479,8 +486,8 @@
       document.getElementById('task-id').value = '';
       document.getElementById('task-title').value = '';
       document.getElementById('task-date').value = toISO(selectedDate);
+      document.getElementById('task-end-date').value = '';
       document.getElementById('task-time').value = '';
-      document.getElementById('task-end-time').value = '';
       document.getElementById('delete-task-btn').classList.add('hidden');
       selectCategory('company');
       showModal();
@@ -493,8 +500,8 @@
       document.getElementById('task-id').value = t.id;
       document.getElementById('task-title').value = t.title;
       document.getElementById('task-date').value = t.date;
+      document.getElementById('task-end-date').value = t.endDate || '';
       document.getElementById('task-time').value = t.time || '';
-      document.getElementById('task-end-time').value = t.endTime || '';
       document.getElementById('delete-task-btn').classList.remove('hidden');
       selectCategory(t.category || 'company');
       showModal();
@@ -530,23 +537,25 @@
       const id = document.getElementById('task-id').value;
       const title = document.getElementById('task-title').value.trim();
       const date = document.getElementById('task-date').value;
+      const endDate = document.getElementById('task-end-date').value;
       const time = document.getElementById('task-time').value;
-      const endTime = document.getElementById('task-end-time').value;
 
       if (!title || !date) return;
+
+      const normalizedEndDate = (endDate && endDate >= date) ? endDate : '';
 
       if (id) {
         const idx = tasks.findIndex(t => t.id === id);
         if (idx !== -1) {
-          tasks[idx] = { ...tasks[idx], title, date, time, endTime, category: modalCategory };
+          tasks[idx] = { ...tasks[idx], title, date, endDate: normalizedEndDate, time, category: modalCategory };
         }
       } else {
         tasks.push({
           id: 't_' + Date.now(),
           title,
           date,
+          endDate: normalizedEndDate,
           time,
-          endTime,
           category: modalCategory,
           done: false
         });
